@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>CENTIPÈDE</title>
+<meta name="description" content="Centipède – jeu snake où tu incarnes un mille-pattes qui grandit en mangeant des insectes. Gratuit, sans installation, dans le navigateur.">
+<meta name="keywords" content="centipede game, jeu mille-pattes, snake game, jeu insecte, browser game, arcade, jeu gratuit">
+<meta property="og:title" content="Centipède – Snake Game">
+<meta property="og:description" content="Incarnez un mille-pattes, mangez des insectes, grandissez. Jeu snake arcade gratuit dans le navigateur.">
+<meta property="og:type" content="website">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"VideoGame","name":"Centipède","description":"Un jeu de type snake où vous incarnez un mille-pattes qui grandit en mangeant des insectes. Gratuit et jouable directement dans le navigateur.","genre":"Arcade","playMode":"SinglePlayer","inLanguage":["fr","en"],"gamePlatform":"Web Browser"}
+</script>
+<link href="https://fonts.googleapis.com/css2?family=Boogaloo&family=Fredoka+One&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{
+  background:#1a0f08;
+  font-family:'Fredoka One',cursive;
+  color:#f0e8d0;
+  display:flex;flex-direction:column;align-items:center;
+  min-height:100vh;
+}
+
+/* HUD */
+#hud{
+  width:100%;max-width:560px;
+  display:flex;justify-content:space-between;align-items:center;
+  padding:8px 20px;
+  background:linear-gradient(180deg,#2d1a0a,#1f1208);
+  border-bottom:3px solid #5a3a12;
+  position:relative;
+}
+#hud::after{
+  content:'';position:absolute;bottom:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,#c8a84088,transparent);
+}
+.hb{display:flex;flex-direction:column;align-items:center;gap:1px;}
+.hl{font-family:'Boogaloo',cursive;font-size:10px;letter-spacing:2px;
+    color:rgba(200,168,64,0.5);text-transform:uppercase;}
+.hv{font-size:22px;font-weight:400;letter-spacing:1px;}
+.go{color:#ffd700;text-shadow:0 0 8px #ffd70088;}
+.re{color:#ff6b6b;text-shadow:0 0 8px #ff6b6b88;}
+.gr{color:#56e87a;text-shadow:0 0 8px #56e87a88;}
+.cy{color:#56d4e8;text-shadow:0 0 8px #56d4e888;}
+
+/* TICKER */
+#tw{width:100%;max-width:560px;height:24px;overflow:hidden;
+    background:#150e05;border-bottom:2px solid #3a2208;
+    display:flex;align-items:center;position:relative;}
+#tw::before{content:'🏆';position:absolute;left:0;z-index:2;
+  background:#5a3a12;height:100%;width:32px;
+  display:flex;align-items:center;justify-content:center;font-size:13px;}
+#tk{display:flex;padding-left:36px;white-space:nowrap;
+    font-family:'Boogaloo',cursive;font-size:11px;
+    align-items:center;height:100%;
+    animation:tscroll 28s linear infinite;}
+#tk:hover{animation-play-state:paused;}
+@keyframes tscroll{0%{transform:translateX(0)}100%{transform:translateX(-50%)}}
+.ti{display:inline-flex;align-items:center;gap:6px;padding:0 18px;
+    border-right:1px solid #3a220833;height:100%;}
+.trk{color:#c8a84066;font-size:10px;}
+.tnm{color:#f0e8d0;letter-spacing:1px;}
+.tsc{color:#ffd700;font-weight:bold;}
+.twg{color:#56e87a99;font-size:10px;}
+
+/* CANVAS */
+#cw{width:100%;max-width:560px;position:relative;
+    border-left:3px solid #3a2208;border-right:3px solid #3a2208;}
+canvas{display:block;width:100%;}
+
+/* OVERLAY */
+#ov{position:absolute;inset:0;z-index:20;
+    background:rgba(10,6,2,0.92);
+    display:flex;flex-direction:column;align-items:center;
+    justify-content:center;gap:14px;backdrop-filter:blur(6px);}
+#ov.hidden{display:none;}
+.ot{font-size:clamp(36px,9vw,64px);text-align:center;line-height:1;
+    color:#56e87a;text-shadow:0 0 20px #56e87a88,0 4px 0 #1a5a28;}
+.ot span{color:#ffd700;text-shadow:0 0 20px #ffd70088,0 4px 0 #7a5a00;}
+.os{font-family:'Boogaloo',cursive;font-size:12px;
+    color:rgba(240,232,208,0.4);letter-spacing:3px;text-align:center;}
+.orec{font-family:'Boogaloo',cursive;font-size:12px;
+      color:rgba(255,215,0,0.55);letter-spacing:2px;}
+.pgrid{display:grid;grid-template-columns:auto auto;gap:5px 24px;
+  font-family:'Boogaloo',cursive;font-size:13px;color:rgba(240,232,208,0.4);}
+.pgrid b{color:#ffd700;}
+
+/* BTN */
+.btn{font-family:'Fredoka One',cursive;font-size:15px;letter-spacing:2px;
+  color:#1a0f08;cursor:pointer;border:none;
+  background:linear-gradient(180deg,#56e87a,#2aba50);
+  padding:13px 38px;border-radius:50px;
+  box-shadow:0 5px 0 #1a6a30,0 8px 20px #56e87a44;
+  transition:transform .1s,box-shadow .1s;}
+.btn:hover{transform:translateY(-2px);box-shadow:0 7px 0 #1a6a30,0 12px 24px #56e87a66;}
+.btn:active{transform:translateY(4px);box-shadow:0 1px 0 #1a6a30;}
+.btn.sec{background:transparent;border:2px solid rgba(240,232,208,0.2);
+  color:rgba(240,232,208,0.4);font-size:12px;padding:8px 22px;
+  box-shadow:none;border-radius:50px;}
+.btn.sec:hover{border-color:rgba(240,232,208,0.4);color:rgba(240,232,208,0.6);
+  transform:none;box-shadow:none;}
+
+/* PSEUDO */
+#pm{position:fixed;inset:0;z-index:100;background:rgba(8,5,2,.97);
+  display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:16px;backdrop-filter:blur(10px);}
+#pm.hidden{display:none;}
+.pmt{font-size:clamp(18px,4vw,30px);color:#ffd700;
+  text-shadow:0 3px 0 #7a5a00;text-align:center;letter-spacing:2px;}
+.pms{font-size:clamp(40px,10vw,70px);color:#56e87a;
+  text-shadow:0 4px 0 #1a5a28;line-height:1;}
+.psub{font-family:'Boogaloo',cursive;font-size:11px;
+  color:rgba(240,232,208,0.4);letter-spacing:3px;text-align:center;}
+#pi{background:transparent;border:none;
+  border-bottom:3px solid #56e87a;color:#56e87a;
+  font-family:'Fredoka One',cursive;font-size:22px;font-weight:400;
+  letter-spacing:4px;text-align:center;width:260px;outline:none;
+  padding:8px 0;text-transform:uppercase;caret-color:#56e87a;}
+#pi::placeholder{color:#56e87a33;}
+#pi:focus{border-bottom-color:#ffd700;color:#ffd700;}
+
+/* MOBILE */
+#mc{display:none;width:100%;max-width:560px;
+  justify-content:space-between;align-items:center;
+  padding:12px 20px;background:#1f1208;
+  border-top:3px solid #3a2208;gap:10px;}
+@media(pointer:coarse),(max-width:580px){#mc{display:flex;}}
+.dp{display:grid;grid-template-columns:repeat(3,48px);grid-template-rows:repeat(2,48px);gap:4px;}
+.db{background:#2d1a0a;border:2px solid #5a3a12;border-radius:50%;
+  color:rgba(240,232,208,0.7);font-size:20px;
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent;
+  transition:background .1s,transform .1s;}
+.db:active{background:#56e87a33;transform:scale(.9);}
+.de{visibility:hidden;}
+
+footer{width:100%;max-width:560px;text-align:center;padding:8px;
+  font-family:'Boogaloo',cursive;font-size:10px;
+  color:rgba(255,255,255,0.1);background:#150e05;
+  border-top:1px solid rgba(255,255,255,0.05);}
+footer a{color:rgba(255,255,255,0.1);text-decoration:underline dotted;}
+</style>
+</head>
+<body>
+
+<div id="pm" class="hidden">
+  <div style="font-size:44px">🐛🎉</div>
+  <div class="pmt">NOUVEAU RECORD !</div>
+  <div class="pms" id="pm-sv">0</div>
+  <div class="psub">TON NOM, CHAMPION !</div>
+  <input type="text" id="pi" maxlength="12" placeholder="CHENILLE" autocomplete="off" spellcheck="false">
+  <div class="psub" style="font-size:8px;opacity:.4">12 caract. — Entrée pour valider</div>
+  <button class="btn" onclick="submitPseudo()">✓ VALIDER</button>
+  <button class="btn sec" onclick="skipPseudo()">PASSER</button>
+</div>
+
+<div id="hud">
+  <div class="hb"><div class="hl">Score</div><div class="hv go" id="h-sc">0</div></div>
+  <div class="hb"><div class="hl">Record</div><div class="hv re" id="h-hi">0</div></div>
+  <div class="hb"><div class="hl">Segments</div><div class="hv gr" id="h-sg">1</div></div>
+  <div class="hb"><div class="hl">Vitesse</div><div class="hv cy" id="h-sp">1</div></div>
+</div>
+
+<div id="tw">
+  <div id="tk"><span class="ti" style="color:rgba(240,232,208,.2);font-size:9px;font-family:Boogaloo">CLASSEMENT EN CHARGEMENT…</span></div>
+</div>
+
+<div id="cw">
+  <canvas id="cv"></canvas>
+  <div id="ov">
+    <div class="ot">🐛 <span>CENTIPÈDE</span></div>
+    <div class="os" style="font-size:10px;letter-spacing:3px">SNAKE EDITION</div>
+    <div id="ov-best" class="orec" style="min-height:16px"></div>
+    <div class="pgrid">
+      <span>Insecte mangé</span><b>+10 pts</b>
+      <span>Insecte VIP 🌟</span><b>+50 pts</b>
+      <span>Multiplicateur</span><b>×vitesse</b>
+    </div>
+    <button class="btn" onclick="startGame()">▶ JOUER</button>
+    <div class="os" style="font-size:8px;opacity:.3">↑↓←→ · ZQSD · PAD MOBILE</div>
+  </div>
+</div>
+
+<div id="mc">
+  <div class="dp">
+    <div class="de"></div>
+    <div class="db" ontouchstart="inp(0,-1)">▲</div>
+    <div class="de"></div>
+    <div class="db" ontouchstart="inp(-1,0)">◀</div>
+    <div class="db" ontouchstart="inp(0,1)">▼</div>
+    <div class="db" ontouchstart="inp(1,0)">▶</div>
+  </div>
+  <div style="font-family:'Boogaloo',cursive;font-size:12px;color:rgba(240,232,208,.3);text-align:center">
+    ÉVITEZ<br>VOUS-MÊME !
+  </div>
+</div>
+
+
+
+<script>
+"use strict";
+// ════════════════════════════════════════════════════════
+//  CENTIPÈDE — Snake avec un mille-pattes vue du dessus
+//  Grille carrée, déplacement case par case
+// ════════════════════════════════════════════════════════
+
+var CV = document.getElementById('cv');
+var CX = CV.getContext('2d');
+
+var CELL = 28, COLS, ROWS;
+
+function resize(){
+  var mw = Math.min(window.innerWidth, 560);
+  COLS = Math.floor(mw / CELL);
+  if(COLS % 2 === 0) COLS--;
+  ROWS = COLS; // grille carrée
+  CV.width  = COLS * CELL;
+  CV.height = ROWS * CELL;
+}
+resize();
+window.addEventListener('resize', function(){ if(!running){ resize(); drawBg(); } });
+
+// ── STATE ─────────────────────────────────────────────────
+var snake, dir, ndir, insects, sparks;
+var score, hi, running, gtimer, segs, spLvl, spd;
+var pScore, pSegs, AT = 0;
+
+// ── AUDIO ─────────────────────────────────────────────────
+var AC;
+function gAC(){ if(!AC) try{ AC=new(window.AudioContext||window.webkitAudioContext)(); }catch(e){} return AC; }
+function tone(f,tp,d,v,f2){
+  try{
+    var ac=gAC(); if(!ac) return;
+    var o=ac.createOscillator(), g=ac.createGain();
+    o.connect(g); g.connect(ac.destination);
+    o.type=tp; o.frequency.value=f;
+    if(f2) o.frequency.linearRampToValueAtTime(f2,ac.currentTime+d);
+    g.gain.setValueAtTime(v,ac.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001,ac.currentTime+d);
+    o.start(); o.stop(ac.currentTime+d);
+  }catch(e){}
+}
+function sndMunch() { tone(320,'square',.08,.3); tone(480,'sine',.1,.2); }
+function sndVIP()   { tone(600,'square',.06,.2); tone(900,'square',.06,.2); tone(1200,'sine',.12,.25); }
+function sndDie()   { tone(160,'sawtooth',.6,.5,50); }
+function sndSpeed() { tone(400,'square',.04,.15); tone(600,'square',.04,.15); tone(800,'square',.06,.2); }
+
+// ── START ──────────────────────────────────────────────────
+function startGame(){
+  try{ gAC().resume(); }catch(e){}
+  resize();
+  score=0; segs=1; spLvl=1;
+  hi = parseInt(localStorage.getItem('cent_hi')||'0');
+  running = true;
+  var sx = Math.floor(COLS/2), sy = Math.floor(ROWS/2);
+  snake = [{x:sx, y:sy}];
+  dir  = {x:1, y:0};
+  ndir = {x:1, y:0};
+  insects = []; sparks = [];
+  spawnInsects(3);
+  updHUD();
+  document.getElementById('ov').classList.add('hidden');
+  clearInterval(gtimer);
+  spd = 150; gtimer = setInterval(step, spd);
+  requestAnimationFrame(frame);
+}
+
+// ── STEP ──────────────────────────────────────────────────
+function step(){
+  if(!running) return;
+  dir = {x:ndir.x, y:ndir.y};
+  var h = snake[0];
+  var nx = (h.x + dir.x + COLS) % COLS;
+  var ny = (h.y + dir.y + ROWS) % ROWS;
+
+  // Self-collision
+  if(snake.some(function(s){ return s.x===nx && s.y===ny; })){ gameOver(); return; }
+
+  snake.unshift({x:nx, y:ny});
+
+  // Insecte mangé ?
+  var ii = -1;
+  for(var i=0;i<insects.length;i++){
+    if(insects[i].x===nx && insects[i].y===ny){ ii=i; break; }
+  }
+  if(ii >= 0){
+    var ins = insects[ii];
+    var pts = (ins.vip ? 50 : 10) * spLvl;
+    score += pts; segs++;
+    mkSparks(nx*CELL+CELL/2, ny*CELL+CELL/2, ins.vip, ins.color);
+    ins.vip ? sndVIP() : sndMunch();
+    insects.splice(ii,1);
+    while(insects.length < 3) spawnInsects(1);
+    // Accélération
+    var nl = Math.min(10, 1 + Math.floor(segs/8));
+    if(nl > spLvl){ spLvl=nl; spd=Math.max(55,150-spLvl*13);
+      clearInterval(gtimer); gtimer=setInterval(step,spd); sndSpeed(); }
+  } else {
+    snake.pop();
+  }
+
+  if(score > hi){ hi=score; localStorage.setItem('cent_hi',hi); }
+
+  // Animer les insectes (petit frétillement)
+  for(var j=0;j<insects.length;j++) insects[j].t = (insects[j].t||0) + .12;
+
+  updHUD();
+}
+
+// ── GAME OVER ──────────────────────────────────────────────
+function gameOver(){
+  running=false; clearInterval(gtimer); sndDie();
+  mkExplosion(snake[0].x*CELL+CELL/2, snake[0].y*CELL+CELL/2);
+  pScore=score; pSegs=segs;
+  setTimeout(function(){
+    if(score >= 100){
+      document.getElementById('pm-sv').textContent = score;
+      document.getElementById('pm').classList.remove('hidden');
+      setTimeout(function(){ document.getElementById('pi').focus(); }, 80);
+    } else showGO();
+  }, 600);
+}
+function submitPseudo(){
+  var p = document.getElementById('pi').value.trim().toUpperCase() || 'CHENILLE';
+  document.getElementById('pm').classList.add('hidden');
+  document.getElementById('pi').value = '';
+  saveScore(pScore, pSegs, p); showGO();
+}
+function skipPseudo(){
+  document.getElementById('pm').classList.add('hidden');
+  saveScore(pScore, pSegs, ''); showGO();
+}
+document.getElementById('pi').addEventListener('keydown',function(e){ if(e.key==='Enter') submitPseudo(); });
+
+function showGO(){
+  var ov = document.getElementById('ov');
+  var rec = score>0 && score>=hi;
+  ov.innerHTML =
+    '<div class="ot" style="color:#ff6b6b;font-size:clamp(24px,5vw,38px)">💀 ÉCRASÉ !</div>'
+    +(rec?'<div style="color:#ffd700;font-family:Boogaloo,cursive;font-size:14px;letter-spacing:2px">🌟 NOUVEAU RECORD 🌟</div>':'')
+    +'<div class="orec" style="font-size:10px;opacity:.5;margin-top:-6px">Score</div>'
+    +'<div style="font-size:clamp(36px,8vw,58px);color:#ffd700;text-shadow:0 4px 0 #7a5500;line-height:1">'+score+'</div>'
+    +'<div class="orec">Record : '+hi+' &nbsp;·&nbsp; '+segs+' segments</div>'
+    +'<button class="btn" onclick="startGame()">▶ REJOUER</button>';
+  ov.classList.remove('hidden');
+  loadTicker();
+}
+function saveScore(s,g,p){
+  if(s<=0) return;
+  var scores = JSON.parse(localStorage.getItem('cent_hof')||'[]');
+  scores.push({score:s,wagons:g,pseudo:p||'CHENILLE',played_at:new Date().toISOString()});
+  scores.sort(function(a,b){return b.score-a.score;});
+  localStorage.setItem('cent_hof', JSON.stringify(scores.slice(0,10)));
+}
+function updHUD(){
+  document.getElementById('h-sc').textContent = score;
+  document.getElementById('h-hi').textContent = hi;
+  document.getElementById('h-sg').textContent = segs;
+  document.getElementById('h-sp').textContent = spLvl;
+}
+
+// ── SPAWN ──────────────────────────────────────────────────
+function ri(a,b){ return Math.floor(Math.random()*(b-a+1))+a; }
+function rf(a,b){ return a+Math.random()*(b-a); }
+function onSnake(x,y){ return snake.some(function(s){ return s.x===x&&s.y===y; }); }
+function onIns(x,y)  { return insects.some(function(i){ return i.x===x&&i.y===y; }); }
+
+// Insectes : type 0=mouche, 1=coccinelle, 2=papillon, 3=scarabée
+var INS_TYPES = [
+  {type:'mouche',   color:'#888',   vcolor:'#aaa',   shine:'#fff'},
+  {type:'coccinelle',color:'#e74c3c',vcolor:'#ff8888',shine:'#ffaaaa'},
+  {type:'papillon', color:'#f39c12', vcolor:'#ffd166',shine:'#ffe599'},
+  {type:'scarabée', color:'#27ae60', vcolor:'#56e87a',shine:'#aaffbb'},
+  {type:'fourmi',   color:'#8b4513', vcolor:'#c87941',shine:'#e8b080'},
+];
+
+function spawnInsects(n){
+  for(var i=0;i<n;i++){
+    var tries=0, x, y;
+    do{ x=ri(1,COLS-2); y=ri(1,ROWS-2); tries++; }
+    while(tries<200 && (onSnake(x,y)||onIns(x,y)));
+    var tp = INS_TYPES[ri(0,INS_TYPES.length-1)];
+    insects.push({x:x,y:y,vip:Math.random()<.15,t:rf(0,Math.PI*2),
+      color:tp.color, vcolor:tp.vcolor, shine:tp.shine, type:tp.type });
+  }
+}
+
+// ── PARTICULES ─────────────────────────────────────────────
+function mkSparks(px,py,vip,col){
+  var cols = vip ? ['#ffd700','#fff','#ffb700','#ffe599'] : [col,'#fff','#56e87a','#ffd700'];
+  for(var i=0;i<(vip?18:10);i++){
+    var a=Math.random()*Math.PI*2, sp=2+Math.random()*4;
+    sparks.push({x:px,y:py,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,
+      life:1,dec:.04+Math.random()*.04,r:1.5+Math.random()*(vip?5:3),
+      col:cols[ri(0,cols.length-1)]});
+  }
+  sparks.push({txt:vip?'+50!':'+10',x:px,y:py-8,vy:-1.5,life:1,dec:.028,
+    col:vip?'#ffd700':col});
+}
+function mkExplosion(px,py){
+  for(var i=0;i<24;i++){
+    var a=Math.random()*Math.PI*2, sp=2+Math.random()*5;
+    sparks.push({x:px,y:py,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,
+      life:1,dec:.022,r:2+Math.random()*6,
+      col:['#ff6b6b','#ff9f1c','#ffd700','#56e87a'][i%4]});
+  }
+}
+
+// ── FRAME ──────────────────────────────────────────────────
+function frame(){
+  if(!running && sparks.length===0) return;
+  requestAnimationFrame(frame);
+  AT += .04;
+  CX.clearRect(0,0,CV.width,CV.height);
+  drawBg();
+  drawInsects();
+  drawCentipede();
+  drawSparks();
+}
+
+// ── FOND TERRE / JARDIN ────────────────────────────────────
+// Pré-calculé une seule fois
+var bgCanvas = null;
+function buildBgCache(){
+  bgCanvas = document.createElement('canvas');
+  bgCanvas.width  = CV.width;
+  bgCanvas.height = CV.height;
+  var bx = bgCanvas.getContext('2d');
+  var W = CV.width, H = CV.height;
+
+  // Base terre
+  bx.fillStyle = '#2a1a0c'; bx.fillRect(0,0,W,H);
+
+  // Variation de teinte case par case (herbe/terre)
+  for(var gx=0;gx<COLS;gx++){
+    for(var gy=0;gy<ROWS;gy++){
+      var v = Math.sin(gx*1.7+gy*2.3)*0.5+0.5;
+      var isDark = v > .55;
+      bx.fillStyle = isDark ? 'rgba(0,0,0,.12)' : 'rgba(60,35,10,.08)';
+      bx.fillRect(gx*CELL,gy*CELL,CELL,CELL);
+    }
+  }
+
+  // Herbes / brins aléatoires
+  bx.strokeStyle = 'rgba(50,100,30,.35)'; bx.lineWidth=1; bx.lineCap='round';
+  for(var i=0;i<W*H/180;i++){
+    var gx2=rf(0,W), gy2=rf(H*.2,H);
+    var len=rf(4,12), lean=rf(-0.4,0.4);
+    bx.beginPath();
+    bx.moveTo(gx2,gy2);
+    bx.quadraticCurveTo(gx2+lean*len,gy2-len*.5,gx2+lean*len*1.5,gy2-len);
+    bx.stroke();
+  }
+
+  // Petits cailloux
+  for(var j=0;j<W*H/600;j++){
+    var rx=rf(2,W-2), ry2=rf(2,H-2);
+    var rr=rf(1.5,3.5);
+    bx.fillStyle='rgba(100,80,60,.3)';
+    bx.beginPath(); bx.ellipse(rx,ry2,rr,rr*.7,rf(0,Math.PI),0,Math.PI*2); bx.fill();
+  }
+
+  // Feuilles mortes
+  for(var k=0;k<W*H/1200;k++){
+    var lx=rf(4,W-4), ly=rf(4,H-4);
+    var la=rf(0,Math.PI*2), lw=rf(4,9), lh=rf(2,5);
+    bx.fillStyle='rgba(120,80,20,.25)';
+    bx.beginPath(); bx.ellipse(lx,ly,lw,lh,la,0,Math.PI*2); bx.fill();
+  }
+
+  // Grille très subtile (sans laquelle les cases ne se distinguent pas)
+  bx.strokeStyle='rgba(0,0,0,.08)'; bx.lineWidth=.5;
+  for(var cx2=0;cx2<=COLS;cx2++){
+    bx.beginPath(); bx.moveTo(cx2*CELL,0); bx.lineTo(cx2*CELL,H); bx.stroke();
+  }
+  for(var cy2=0;cy2<=ROWS;cy2++){
+    bx.beginPath(); bx.moveTo(0,cy2*CELL); bx.lineTo(W,cy2*CELL); bx.stroke();
+  }
+}
+
+function drawBg(){
+  if(!bgCanvas || bgCanvas.width!==CV.width || bgCanvas.height!==CV.height) buildBgCache();
+  CX.drawImage(bgCanvas,0,0);
+}
+
+// ── MILLE-PATTES ───────────────────────────────────────────
+function drawCentipede(){
+  if(!snake||!snake.length) return;
+
+  var N = snake.length;
+
+  // Dessin de l'arrière vers l'avant
+  for(var i=N-1;i>=0;i--){
+    var s   = snake[i];
+    var px  = s.x*CELL+CELL/2;
+    var py  = s.y*CELL+CELL/2;
+    var isHead = i===0;
+
+    // Pattes (2 côtés, 3 pattes par segment)
+    if(!isHead){
+      var prev = snake[i-1]||snake[i];
+      var ang  = Math.atan2(prev.y-s.y, prev.x-s.x);
+      drawLegs(px,py,ang,i,AT);
+    }
+
+    // Corps du segment
+    drawSegment(px,py,isHead,i,N,AT);
+  }
+}
+
+// Palette du mille-pattes : dégradé vert→jaune-orange selon position
+function segColor(i, N){
+  var t = i/(Math.max(N-1,1));
+  // tête : vert vif, queue : jaune-orange
+  var r = Math.round(30  + t*220);
+  var g = Math.round(180 - t*60);
+  var b = Math.round(30  + t*10);
+  return 'rgb('+r+','+g+','+b+')';
+}
+function segColorDark(i,N){
+  var t = i/(Math.max(N-1,1));
+  var r = Math.round(15+t*120);
+  var g = Math.round(100-t*40);
+  var b = Math.round(15+t*5);
+  return 'rgb('+r+','+g+','+b+')';
+}
+
+function drawSegment(px,py,isHead,idx,N,at){
+  var R   = CELL*.38;  // rayon de base
+  var col = segColor(idx,N);
+  var dark= segColorDark(idx,N);
+
+  // Ombre portée
+  CX.fillStyle='rgba(0,0,0,.35)';
+  CX.beginPath(); CX.ellipse(px+2,py+3,R*.9,R*.75,0,0,Math.PI*2); CX.fill();
+
+  // Corps principal — ellipse légèrement aplatie
+  CX.fillStyle = col;
+  CX.beginPath(); CX.ellipse(px,py,R,R*.85,0,0,Math.PI*2); CX.fill();
+
+  // Anneau dorsal (strie caractéristique des mille-pattes)
+  CX.fillStyle = dark;
+  CX.beginPath(); CX.ellipse(px,py,R*.6,R*.45,0,0,Math.PI*2); CX.fill();
+
+  // Reflet (highlight haut-gauche)
+  var hl = CX.createRadialGradient(px-R*.28,py-R*.28,0,px,py,R*.7);
+  hl.addColorStop(0,'rgba(255,255,255,.45)');
+  hl.addColorStop(1,'rgba(255,255,255,0)');
+  CX.fillStyle=hl; CX.beginPath(); CX.ellipse(px,py,R,R*.85,0,0,Math.PI*2); CX.fill();
+
+  // Contour
+  CX.strokeStyle='rgba(0,0,0,.4)'; CX.lineWidth=1.2;
+  CX.beginPath(); CX.ellipse(px,py,R,R*.85,0,0,Math.PI*2); CX.stroke();
+
+  if(isHead){
+    drawHead(px,py,R,col,dark,at);
+  } else {
+    // Marques de segment (petits points de couleur)
+    CX.fillStyle='rgba(255,255,255,.18)';
+    CX.beginPath(); CX.arc(px,py-R*.35,R*.14,0,Math.PI*2); CX.fill();
+    CX.beginPath(); CX.arc(px,py+R*.35,R*.14,0,Math.PI*2); CX.fill();
+  }
+}
+
+function drawHead(px,py,R,col,dark,at){
+  // Tête un peu plus grande et différente
+  var HR = R*1.18;
+
+  // Ombre
+  CX.fillStyle='rgba(0,0,0,.4)';
+  CX.beginPath(); CX.ellipse(px+2,py+3,HR*.9,HR*.8,0,0,Math.PI*2); CX.fill();
+
+  // Corps tête
+  CX.fillStyle='#1a8a30';
+  CX.beginPath(); CX.ellipse(px,py,HR,HR*.88,0,0,Math.PI*2); CX.fill();
+
+  // Calotte dorsale
+  CX.fillStyle='#145a20';
+  CX.beginPath(); CX.ellipse(px,py,HR*.62,HR*.5,0,0,Math.PI*2); CX.fill();
+
+  // Reflet
+  var hl=CX.createRadialGradient(px-HR*.3,py-HR*.3,0,px,py,HR*.8);
+  hl.addColorStop(0,'rgba(255,255,255,.5)');
+  hl.addColorStop(1,'rgba(255,255,255,0)');
+  CX.fillStyle=hl;
+  CX.beginPath(); CX.ellipse(px,py,HR,HR*.88,0,0,Math.PI*2); CX.fill();
+
+  // Contour
+  CX.strokeStyle='rgba(0,0,0,.5)'; CX.lineWidth=1.5;
+  CX.beginPath(); CX.ellipse(px,py,HR,HR*.88,0,0,Math.PI*2); CX.stroke();
+
+  // Yeux (dans la direction du mouvement)
+  var eyeAng = Math.atan2(dir.y,dir.x);
+  var eyeR   = HR*.32;
+  var eyeD   = HR*.55;
+  var perp   = eyeAng + Math.PI/2;
+
+  for(var side=-1;side<=1;side+=2){
+    var ex = px + Math.cos(eyeAng)*eyeD*.7 + Math.cos(perp)*side*eyeD*.45;
+    var ey = py + Math.sin(eyeAng)*eyeD*.7 + Math.sin(perp)*side*eyeD*.45;
+    // Sclérotique
+    CX.fillStyle='#fff';
+    CX.beginPath(); CX.arc(ex,ey,eyeR,0,Math.PI*2); CX.fill();
+    // Pupille qui regarde vers l'avant
+    CX.fillStyle='#111';
+    CX.beginPath(); CX.arc(ex+Math.cos(eyeAng)*eyeR*.25,ey+Math.sin(eyeAng)*eyeR*.25,eyeR*.55,0,Math.PI*2); CX.fill();
+    // Reflet pupille
+    CX.fillStyle='rgba(255,255,255,.7)';
+    CX.beginPath(); CX.arc(ex+Math.cos(eyeAng)*eyeR*.1-eyeR*.18,ey+Math.sin(eyeAng)*eyeR*.1-eyeR*.18,eyeR*.2,0,Math.PI*2); CX.fill();
+  }
+
+  // Antennes (vibrent)
+  var antAng = eyeAng;
+  var antVib = Math.sin(at*6)*0.18;
+  for(var a2=-1;a2<=1;a2+=2){
+    var baseAng = antAng + a2*(Math.PI/5+antVib);
+    var bx2 = px + Math.cos(antAng)*HR*.8;
+    var by2 = py + Math.sin(antAng)*HR*.8;
+    CX.strokeStyle='#1a8a30'; CX.lineWidth=1.5; CX.lineCap='round';
+    CX.beginPath();
+    CX.moveTo(bx2,by2);
+    CX.quadraticCurveTo(
+      bx2+Math.cos(baseAng)*HR*.9, by2+Math.sin(baseAng)*HR*.9,
+      bx2+Math.cos(baseAng)*HR*1.7, by2+Math.sin(baseAng)*HR*1.7
+    );
+    CX.stroke();
+    // Boule bout antenne
+    CX.fillStyle='#56e87a';
+    CX.beginPath(); CX.arc(bx2+Math.cos(baseAng)*HR*1.7,by2+Math.sin(baseAng)*HR*1.7,2.5,0,Math.PI*2); CX.fill();
+  }
+}
+
+// Pattes d'un segment (3 paires)
+function drawLegs(px,py,bodyAng,idx,at){
+  var R = CELL*.34;
+  var legLen = CELL*.52;
+  var perp = bodyAng + Math.PI/2;
+  var wave = Math.sin(at*4 + idx*.8) * .25; // ondulation des pattes
+
+  for(var p=0;p<3;p++){
+    var off = (p-1) * R*.55; // offset le long du corps
+    var bx3 = px + Math.cos(bodyAng)*off;
+    var by3 = py + Math.sin(bodyAng)*off;
+
+    for(var side=-1;side<=1;side+=2){
+      var legWave = side * wave;
+      var legAngBase = perp*side + legWave;
+      // Jointure (coude)
+      var kx = bx3 + Math.cos(perp*side + legWave*0.5)*legLen*.55;
+      var ky = by3 + Math.sin(perp*side + legWave*0.5)*legLen*.55;
+      // Extremité
+      var ex2 = kx + Math.cos(perp*side + legWave*1.2 + side*.4)*legLen*.52;
+      var ey2 = ky + Math.sin(perp*side + legWave*1.2 + side*.4)*legLen*.52;
+
+      CX.strokeStyle='rgba(20,90,30,.85)';
+      CX.lineWidth=1.8; CX.lineCap='round';
+      // Cuisse
+      CX.beginPath(); CX.moveTo(bx3,by3); CX.lineTo(kx,ky); CX.stroke();
+      // Tibia
+      CX.beginPath(); CX.moveTo(kx,ky); CX.lineTo(ex2,ey2); CX.stroke();
+      // Griffe
+      CX.strokeStyle='rgba(30,120,40,.6)';
+      CX.lineWidth=1;
+      CX.beginPath();
+      CX.moveTo(ex2,ey2);
+      CX.lineTo(ex2+Math.cos(perp*side+side*.8)*4, ey2+Math.sin(perp*side+side*.8)*4);
+      CX.stroke();
+    }
+  }
+}
+
+// ── INSECTES ───────────────────────────────────────────────
+function drawInsects(){
+  for(var i=0;i<insects.length;i++){
+    var ins = insects[i];
+    var px  = ins.x*CELL+CELL/2;
+    var py  = ins.y*CELL+CELL/2;
+    switch(ins.type){
+      case 'mouche':    drawMouche(px,py,ins.vip,ins.t);   break;
+      case 'coccinelle':drawCoccinelle(px,py,ins.vip,ins.t);break;
+      case 'papillon':  drawPapillon(px,py,ins.vip,ins.t); break;
+      case 'scarabée':  drawScarabee(px,py,ins.vip,ins.t); break;
+      case 'fourmi':    drawFourmi(px,py,ins.vip,ins.t);   break;
+    }
+  }
+}
+
+function drawMouche(px,py,vip,t){
+  var s = CELL*.32, bob=Math.sin(t*4)*1.5;
+  CX.save(); CX.translate(px,py+bob);
+  // Ailes (transparentes, battement)
+  var wingFlap = Math.sin(t*8)*.15;
+  CX.fillStyle='rgba(180,200,220,.45)';
+  CX.beginPath(); CX.ellipse(-s*.7,-s*.3,s*.7,s*.4,-.3+wingFlap,0,Math.PI*2); CX.fill();
+  CX.beginPath(); CX.ellipse(s*.7,-s*.3,s*.7,s*.4,.3-wingFlap,0,Math.PI*2); CX.fill();
+  // Corps noir
+  CX.fillStyle=vip?'#4a00aa':'#222';
+  CX.beginPath(); CX.ellipse(0,s*.2,s*.28,s*.45,0,0,Math.PI*2); CX.fill();
+  // Tête
+  CX.fillStyle=vip?'#6600dd':'#333';
+  CX.beginPath(); CX.arc(0,-s*.25,s*.25,0,Math.PI*2); CX.fill();
+  // Yeux composés
+  CX.fillStyle=vip?'#cc88ff':'#8b0000';
+  CX.beginPath(); CX.arc(-s*.12,-s*.3,s*.11,0,Math.PI*2); CX.fill();
+  CX.beginPath(); CX.arc(s*.12,-s*.3,s*.11,0,Math.PI*2); CX.fill();
+  vipBadge(vip,s); CX.restore();
+}
+
+function drawCoccinelle(px,py,vip,t){
+  var s=CELL*.33, bob=Math.sin(t*2)*1.2;
+  CX.save(); CX.translate(px,py+bob);
+  // Ombre
+  CX.fillStyle='rgba(0,0,0,.3)';
+  CX.beginPath(); CX.ellipse(1.5,2.5,s*.85,s*.7,0,0,Math.PI*2); CX.fill();
+  // Elytres rouges
+  CX.fillStyle=vip?'#ff8c00':'#e74c3c';
+  CX.beginPath(); CX.ellipse(0,s*.15,s*.82,s*.75,0,0,Math.PI*2); CX.fill();
+  // Ligne centrale
+  CX.strokeStyle='#111'; CX.lineWidth=1.5;
+  CX.beginPath(); CX.moveTo(0,-s*.4); CX.lineTo(0,s*.6); CX.stroke();
+  // Points noirs
+  CX.fillStyle='#111';
+  [[-s*.35,-s*.1],[s*.35,-s*.1],[-s*.3,s*.3],[s*.3,s*.3],[0,-s*.25]].forEach(function(p){
+    CX.beginPath(); CX.arc(p[0],p[1],s*.13,0,Math.PI*2); CX.fill();
+  });
+  // Tête noire
+  CX.fillStyle='#111';
+  CX.beginPath(); CX.ellipse(0,-s*.6,s*.38,s*.28,0,0,Math.PI*2); CX.fill();
+  // Yeux
+  CX.fillStyle='#fff';
+  CX.beginPath(); CX.arc(-s*.18,-s*.64,s*.1,0,Math.PI*2); CX.fill();
+  CX.beginPath(); CX.arc(s*.18,-s*.64,s*.1,0,Math.PI*2); CX.fill();
+  // Reflet
+  var hl=CX.createRadialGradient(-s*.2,-s*.1,0,0,0,s*.8);
+  hl.addColorStop(0,'rgba(255,255,255,.35)');
+  hl.addColorStop(1,'rgba(255,255,255,0)');
+  CX.fillStyle=hl;
+  CX.beginPath(); CX.ellipse(0,s*.15,s*.82,s*.75,0,0,Math.PI*2); CX.fill();
+  vipBadge(vip,s); CX.restore();
+}
+
+function drawPapillon(px,py,vip,t){
+  var s=CELL*.34, flap=Math.sin(t*5)*0.7;
+  CX.save(); CX.translate(px,py);
+  // Ailes supérieures
+  CX.fillStyle=vip?'rgba(255,180,0,.85)':'rgba(255,140,0,.8)';
+  CX.beginPath(); CX.ellipse(-s*.55+flap*s*.1,-s*.35,s*.58*Math.abs(Math.cos(t*5)+.2),s*.52,.5,0,Math.PI*2); CX.fill();
+  CX.beginPath(); CX.ellipse(s*.55-flap*s*.1,-s*.35,s*.58*Math.abs(Math.cos(t*5)+.2),s*.52,-.5,0,Math.PI*2); CX.fill();
+  // Ailes inférieures
+  CX.fillStyle=vip?'rgba(255,200,50,.75)':'rgba(255,160,30,.7)';
+  CX.beginPath(); CX.ellipse(-s*.42+flap*s*.08,s*.2,s*.42*Math.abs(Math.cos(t*5)+.2),s*.38,.3,0,Math.PI*2); CX.fill();
+  CX.beginPath(); CX.ellipse(s*.42-flap*s*.08,s*.2,s*.42*Math.abs(Math.cos(t*5)+.2),s*.38,-.3,0,Math.PI*2); CX.fill();
+  // Motif ailes
+  CX.fillStyle='rgba(100,40,0,.4)';
+  CX.beginPath(); CX.arc(-s*.4,-s*.3,s*.12,0,Math.PI*2); CX.fill();
+  CX.beginPath(); CX.arc(s*.4,-s*.3,s*.12,0,Math.PI*2); CX.fill();
+  // Corps
+  CX.fillStyle='#3a2000';
+  CX.beginPath(); CX.ellipse(0,0,s*.14,s*.6,0,0,Math.PI*2); CX.fill();
+  // Tête
+  CX.fillStyle='#3a2000';
+  CX.beginPath(); CX.arc(0,-s*.62,s*.2,0,Math.PI*2); CX.fill();
+  vipBadge(vip,s); CX.restore();
+}
+
+function drawScarabee(px,py,vip,t){
+  var s=CELL*.33, bob=Math.sin(t*1.5)*1;
+  CX.save(); CX.translate(px,py+bob);
+  CX.fillStyle='rgba(0,0,0,.3)';
+  CX.beginPath(); CX.ellipse(1.5,2.5,s*.8,s*.68,0,0,Math.PI*2); CX.fill();
+  // Carapace verte métallique
+  var grad=CX.createRadialGradient(-s*.2,-s*.2,0,0,0,s*.85);
+  grad.addColorStop(0,vip?'#88ffaa':'#56e87a');
+  grad.addColorStop(1,vip?'#1a6a30':'#1a5a20');
+  CX.fillStyle=grad;
+  CX.beginPath(); CX.ellipse(0,s*.1,s*.78,s*.72,0,0,Math.PI*2); CX.fill();
+  CX.strokeStyle='rgba(0,0,0,.3)'; CX.lineWidth=1;
+  CX.beginPath(); CX.moveTo(0,-s*.5); CX.lineTo(0,s*.6); CX.stroke();
+  // Pronotum
+  CX.fillStyle=vip?'#1a6a30':'#1a4a18';
+  CX.beginPath(); CX.ellipse(0,-s*.4,s*.45,s*.28,0,0,Math.PI*2); CX.fill();
+  // Tête
+  CX.fillStyle='#111';
+  CX.beginPath(); CX.ellipse(0,-s*.72,s*.3,s*.22,0,0,Math.PI*2); CX.fill();
+  // Corne
+  CX.strokeStyle='#333'; CX.lineWidth=2; CX.lineCap='round';
+  CX.beginPath(); CX.moveTo(0,-s*.9); CX.lineTo(0,-s*1.3); CX.stroke();
+  CX.beginPath(); CX.moveTo(0,-s*1.1); CX.lineTo(-s*.2,-s*1.05); CX.stroke();
+  // Reflet
+  var hl2=CX.createRadialGradient(-s*.2,-s*.15,0,0,0,s*.75);
+  hl2.addColorStop(0,'rgba(255,255,255,.4)');
+  hl2.addColorStop(1,'rgba(255,255,255,0)');
+  CX.fillStyle=hl2;
+  CX.beginPath(); CX.ellipse(0,s*.1,s*.78,s*.72,0,0,Math.PI*2); CX.fill();
+  vipBadge(vip,s); CX.restore();
+}
+
+function drawFourmi(px,py,vip,t){
+  var s=CELL*.3, bob=Math.sin(t*3)*1.5;
+  CX.save(); CX.translate(px,py+bob);
+  // 3 segments corpo
+  var segs2=[{y:-s*.55,rx:s*.2,ry:s*.18},{y:-s*.05,rx:s*.26,ry:s*.22},{y:s*.5,rx:s*.32,ry:s*.28}];
+  for(var k=0;k<segs2.length;k++){
+    CX.fillStyle=vip?'#880000':'#222';
+    CX.beginPath(); CX.ellipse(0,segs2[k].y,segs2[k].rx,segs2[k].ry,0,0,Math.PI*2); CX.fill();
+  }
+  // Yeux rouges
+  CX.fillStyle=vip?'#ff4444':'#cc0000';
+  CX.beginPath(); CX.arc(-s*.1,-s*.58,s*.08,0,Math.PI*2); CX.fill();
+  CX.beginPath(); CX.arc(s*.1,-s*.58,s*.08,0,Math.PI*2); CX.fill();
+  // Antennes
+  CX.strokeStyle=vip?'#880000':'#222'; CX.lineWidth=1; CX.lineCap='round';
+  CX.beginPath(); CX.moveTo(-s*.1,-s*.68); CX.lineTo(-s*.35,-s*1.1); CX.stroke();
+  CX.beginPath(); CX.moveTo(s*.1,-s*.68);  CX.lineTo(s*.35,-s*1.1); CX.stroke();
+  CX.fillStyle=vip?'#ff4444':'#cc0000';
+  CX.beginPath(); CX.arc(-s*.35,-s*1.1,s*.07,0,Math.PI*2); CX.fill();
+  CX.beginPath(); CX.arc(s*.35,-s*1.1,s*.07,0,Math.PI*2); CX.fill();
+  // Pattes (3 paires)
+  CX.strokeStyle=vip?'#880000':'#333'; CX.lineWidth=1.2;
+  var legBase=[{y:-s*.05,side:1},{y:-s*.05,side:-1},{y:s*.08,side:1},{y:s*.08,side:-1},{y:s*.25,side:1},{y:s*.25,side:-1}];
+  legBase.forEach(function(lb,li){
+    var lw2=Math.sin(t*4+li*.8)*3;
+    CX.beginPath(); CX.moveTo(lb.side*s*.22,lb.y); CX.lineTo(lb.side*s*.72,lb.y+lw2); CX.stroke();
+  });
+  vipBadge(vip,s); CX.restore();
+}
+
+function vipBadge(vip,s){
+  if(!vip) return;
+  CX.fillStyle='#ffd700';
+  CX.beginPath(); CX.arc(s*.7,-s*.7,s*.28,0,Math.PI*2); CX.fill();
+  CX.fillStyle='rgba(0,0,0,.5)';
+  CX.font='bold '+Math.round(s*.28)+'px Fredoka One';
+  CX.textAlign='center'; CX.fillText('★',s*.7,-s*.61); CX.textAlign='left';
+  // Halo
+  CX.fillStyle='rgba(255,215,0,.2)';
+  CX.beginPath(); CX.arc(s*.7,-s*.7,s*.44,0,Math.PI*2); CX.fill();
+}
+
+// ── SPARKS ─────────────────────────────────────────────────
+function drawSparks(){
+  for(var i=sparks.length-1;i>=0;i--){
+    var p=sparks[i];
+    if(p.txt){
+      p.y+=p.vy; p.life-=p.dec;
+      if(p.life<=0){ sparks.splice(i,1); continue; }
+      CX.globalAlpha=p.life; CX.fillStyle=p.col;
+      CX.font='bold 13px Fredoka One'; CX.textAlign='center';
+      CX.fillText(p.txt,p.x,p.y); CX.globalAlpha=1;
+    } else {
+      p.x+=p.vx; p.y+=p.vy; p.vy+=.09; p.life-=p.dec;
+      if(p.life<=0){ sparks.splice(i,1); continue; }
+      CX.globalAlpha=p.life; CX.fillStyle=p.col;
+      CX.beginPath(); CX.arc(p.x,p.y,p.r,0,Math.PI*2); CX.fill(); CX.globalAlpha=1;
+    }
+  }
+  CX.textAlign='left';
+}
+
+// ── UTILS ──────────────────────────────────────────────────
+function rrect(x,y,w,h,r){
+  CX.beginPath(); CX.moveTo(x+r,y);
+  CX.lineTo(x+w-r,y); CX.arcTo(x+w,y,x+w,y+r,r);
+  CX.lineTo(x+w,y+h-r); CX.arcTo(x+w,y+h,x+w-r,y+h,r);
+  CX.lineTo(x+r,y+h); CX.arcTo(x,y+h,x,y+h-r,r);
+  CX.lineTo(x,y+r); CX.arcTo(x,y,x+r,y,r);
+  CX.closePath(); CX.fill();
+}
+
+// ── CONTRÔLES ──────────────────────────────────────────────
+function inp(dx,dy){
+  if(dx!==0 && dir.x!==0) return; // pas de demi-tour H
+  if(dy!==0 && dir.y!==0) return; // pas de demi-tour V
+  ndir={x:dx,y:dy};
+}
+document.addEventListener('keydown',function(e){
+  switch(e.key){
+    case'ArrowUp':   case'z':case'Z': e.preventDefault(); inp(0,-1); break;
+    case'ArrowDown': case's':case'S': e.preventDefault(); inp(0,1);  break;
+    case'ArrowLeft': case'q':case'Q': e.preventDefault(); inp(-1,0); break;
+    case'ArrowRight':case'd':case'D': e.preventDefault(); inp(1,0);  break;
+  }
+});
+
+// ── TICKER ─────────────────────────────────────────────────
+function loadTicker(){
+  var data = JSON.parse(localStorage.getItem('cent_hof')||'[]');
+  var tk=document.getElementById('tk');
+  var ob=document.getElementById('ov-best');
+  if(!data||!data.length){
+    tk.innerHTML='<span class="ti" style="color:rgba(240,232,208,.2);font-size:9px">AUCUN SCORE — SOIS LE PREMIER !</span>';
+    return;
+  }
+  if(ob) ob.textContent='🌟 RECORD : '+(data[0].pseudo||'CHENILLE')+' — '+Number(data[0].score).toLocaleString()+' pts';
+  var mx=['🥇','🥈','🥉','#4','#5'], html='';
+  data.slice(0,5).forEach(function(d,i){
+    var nm=d.pseudo&&d.pseudo.length?d.pseudo:'CHENILLE';
+    html+='<span class="ti"><span class="trk">'+mx[i]+'</span><span class="tnm">'+nm+'</span><span class="tsc">'+Number(d.score).toLocaleString()+'</span><span class="twg">🐛'+d.wagons+'</span></span>';
+  });
+  tk.innerHTML=html+html;
+}
+loadTicker();
+
+// ── INIT ───────────────────────────────────────────────────
+sparks=[];
+drawBg();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
